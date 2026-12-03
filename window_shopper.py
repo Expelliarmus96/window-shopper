@@ -4,7 +4,7 @@ Logs in to sellpy.se and runs one of three modes:
 
   cycle (default)  every 30 min: add any "300+" items missing from the cart;
                    if none were added, add a random product, wait, remove it.
-                   (Between 01:00 and 05:40 only the random add/remove runs,
+                   (Between 23:00 and 06:40 only the random add/remove runs,
                    so the nightly empty isn't undone.)
   fill             add every available item from one favorites list
                    (SELLPY_FAVORITES_LIST, default "300+") to the cart
@@ -47,9 +47,10 @@ FAVORITES_FALLBACK_PATHS = ["/my-shopping/favorites", "/favorites"]
 # points straight at the list, the name is only used for logging.
 FAVORITES_LIST = os.getenv("SELLPY_FAVORITES_LIST", "").strip() or "300+"
 
-# cycle doesn't top up from the list in this window (cart is emptied at 01:10
-# and refilled by fill at 05:40). Stockholm time, (hour, minute).
-NIGHT_START, NIGHT_END = (1, 0), (5, 40)
+# cycle doesn't top up from the list in this window (cart is emptied at 23:10
+# and refilled by fill at 06:40). Stockholm time, (hour, minute). The window
+# may cross midnight.
+NIGHT_START, NIGHT_END = (23, 0), (6, 40)
 # cycle stops adding list items after this long, so it stays within the
 # workflow's 12-minute timeout. Anything left is picked up next cycle.
 CYCLE_FAVORITES_BUDGET_S = 7 * 60
@@ -465,7 +466,10 @@ def _skip_reason(page) -> str:
 def _in_night_window() -> bool:
     from zoneinfo import ZoneInfo
     now = datetime.datetime.now(ZoneInfo("Europe/Stockholm"))
-    return NIGHT_START <= (now.hour, now.minute) < NIGHT_END
+    t = (now.hour, now.minute)
+    if NIGHT_START <= NIGHT_END:
+        return NIGHT_START <= t < NIGHT_END
+    return t >= NIGHT_START or t < NIGHT_END      # window crosses midnight
 
 
 def _cart_html(page) -> str:

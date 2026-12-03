@@ -7,11 +7,11 @@ const COL = { TIMESTAMP: 0, STATUS: 1, ITEM_ID: 2, ITEM_REMOVED: 3, DURATION: 4,
 const NUM_COLS = 7;
 const LOW_CART_THRESHOLD = 20;
 
-// Night window: the bot empties the cart at 01:10 and refills it at 05:40, so a
+// Night window: the bot empties the cart at 23:10 and refills it at 06:40, so a
 // low cart in between is expected. No low-cart emails for runs logged in this
 // window (Stockholm time). Failure emails are still sent at any hour.
-const QUIET_FROM = '01:00';   // inclusive
-const QUIET_UNTIL = '05:40';  // exclusive — the fill run logs after this, so it IS checked
+const QUIET_FROM = '23:00';   // inclusive (window may cross midnight)
+const QUIET_UNTIL = '06:40';  // exclusive — the fill run logs after this, so it IS checked
 
 // Archive settings
 const KEEP_DAYS = 30;              // rows newer than this stay in the main tab
@@ -40,7 +40,7 @@ function checkLatestRun() {
 
   // Expected empty cart overnight: ignore low-cart on successful night runs.
   // Return BEFORE touching 'cartIsLow', so the night doesn't count as "already
-  // alerted" — if the 05:40 fill leaves the cart low, that still sends an email.
+  // alerted" — if the 06:40 fill leaves the cart low, that still sends an email.
   if (!isFailure && isQuietTime_(row[COL.TIMESTAMP])) return;
 
   // Low cart only counts on successful runs (failed runs have no count).
@@ -191,7 +191,8 @@ function isQuietTime_(value) {
     if (!m) return false;
     hhmm = m[1].padStart(2, '0') + ':' + m[2];
   }
-  return hhmm >= QUIET_FROM && hhmm < QUIET_UNTIL;
+  if (QUIET_FROM <= QUIET_UNTIL) return hhmm >= QUIET_FROM && hhmm < QUIET_UNTIL;
+  return hhmm >= QUIET_FROM || hhmm < QUIET_UNTIL;   // crosses midnight
 }
 
 // Handles both real date cells and text like "2026-10-13 11:00:05"
